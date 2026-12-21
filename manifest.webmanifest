@@ -1,0 +1,14 @@
+{
+  "name": "Meal wheel",
+  "short_name": "Meal wheel",
+  "description": "Spin a wheel to plan the week's dinners and build the shopping list.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a281e",
+  "theme_color": "#0f3a2c",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

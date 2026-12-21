@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meal wheel</title>
+<meta name="claude:search" content="A roulette-style spinning wheel that picks the dinner for each day of the week. A meal that is picked leaves the wheel and only returns two weeks later, and the same type of meat never lands on back-to-back days. Green felt table with a gold rim, a weekly plan list, a tick-off shopping list built from the week's meals with editable ingredients, and a meal editor. The plan syncs between your devices, and a week menu shows earlier weeks' plans. Also called a dinner picker or meal planner wheel.">
+<!-- Opens full screen, like an app, when added to the Home Screen -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Meal wheel">
+<meta name="theme-color" content="#0f3a2c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600;6..96,700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one centred column, wheel first, plan below, editor last */
+  --felt:#0f3a2c; --felt-deep:#0a281e; --gold:#d8b45c; --gold-dark:#8f6f25; --cream:#f4ecd6; --muted:#b9c9bd;
+  --panel:rgba(0,0,0,.24); --line:rgba(216,180,92,.28);
+  --display:"Bodoni Moda",Georgia,serif; --body:"DM Sans",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;overflow-x:clip}
+html{background:var(--felt-deep)}
+/* safe-area padding keeps content clear of the notch and home bar when it runs full screen */
+body{background:radial-gradient(120% 80% at 50% 0%,#17513e 0%,var(--felt) 45%,var(--felt-deep) 100%) fixed;color:var(--cream);font:16px/1.45 var(--body);min-height:100vh;
+  padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2{font-family:var(--display);margin:0;text-wrap:balance;font-weight:700}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.sync{margin:0;min-height:1.4em;text-align:center;font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<header id="top">
+<style>
+#top{padding-top:22px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px 12px}
+#top h1{font-size:30px;line-height:1.05;flex:1 1 auto}
+#top .wk{flex:none;max-width:100%;font:600 16px/1 var(--body);color:var(--gold);font-variant-numeric:tabular-nums;min-height:44px;padding:0 34px 0 14px;border:1px solid var(--line);border-radius:999px;cursor:pointer;-webkit-appearance:none;appearance:none;background:rgba(0,0,0,.24) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23d8b45c' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 13px center}
+#top .wk:hover{border-color:var(--gold)}
+#top .wk option{color:#111;background:#fff;text-transform:none;letter-spacing:0}
+</style>
+<h1>What's for dinner?</h1>
+<select class="wk" id="weekSel" aria-label="Choose a week to view"><option value="1">Week 1</option></select>
+</header>
+
+<section id="wheelSec" aria-label="Meal wheel">
+<style>
+#wheelSec{display:flex;flex-direction:column;align-items:center;gap:16px}
+.rim{position:relative;width:min(92vw,400px);aspect-ratio:1;border-radius:50%;padding:11px;background:conic-gradient(from 20deg,#f1d58a,#a57d2b,#f1d58a,#8f6f25,#f1d58a);box-shadow:0 14px 34px rgba(0,0,0,.55),inset 0 0 0 2px rgba(0,0,0,.25)}
+.rim::before{content:"";position:absolute;inset:11px;border-radius:50%;box-shadow:0 0 0 5px #1b1409;pointer-events:none;z-index:1}
+.disc{width:100%;height:100%;border-radius:50%;overflow:hidden}
+.rim canvas{display:block;width:100%;height:100%;border-radius:50%;transform-origin:50% 50%;background:#1b1409}
+.pointer{position:absolute;left:50%;top:-8px;width:0;height:0;margin-left:-13px;border-left:13px solid transparent;border-right:13px solid transparent;border-top:30px solid var(--cream);filter:drop-shadow(0 3px 2px rgba(0,0,0,.6));z-index:3}
+.hub{position:absolute;left:50%;top:50%;width:15%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 35% 30%,#f6e1a0,#a57d2b 70%);box-shadow:0 2px 8px rgba(0,0,0,.6),inset 0 0 0 3px #1b1409;z-index:2}
+#note{margin:0;min-height:1.4em;font-size:14px;color:var(--muted);text-align:center;text-wrap:balance}
+.spin{width:100%;max-width:400px;border:0;border-radius:999px;padding:16px 20px;font-weight:600;font-size:18px;letter-spacing:.02em;color:#2a1d05;background:linear-gradient(#f3d98f,#d0a845);box-shadow:0 4px 0 var(--gold-dark),0 8px 18px rgba(0,0,0,.4);transition:transform .08s,box-shadow .08s}
+.spin:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--gold-dark),0 4px 10px rgba(0,0,0,.4)}
+.spin:disabled{opacity:.6;cursor:default}
+.result{width:100%;max-width:400px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:none}
+.result.show{display:block}
+.result small{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.result strong{display:block;font-family:var(--display);font-size:28px;line-height:1.15;margin:4px 0 8px;text-wrap:balance}
+</style>
+<div class="rim">
+  <div class="pointer"></div>
+  <div class="disc"><canvas id="wheel" role="img" aria-label="Wheel of meals"></canvas></div>
+  <div class="hub"></div>
+</div>
+<p id="note"></p>
+<button class="spin" id="spinBtn" type="button">Spin</button>
+<div class="result" id="result" aria-live="polite"></div>
+</section>
+
+<section id="planSec" aria-label="This week">
+<style>
+#planSec{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.sechead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.sechead h2{font-size:21px}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.ghost{background:transparent;color:var(--cream);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px}
+.ghost:hover{border-color:var(--gold)}
+.ghost[hidden]{display:none}
+#plan{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:92px 1fr auto;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(216,180,92,.16);min-height:48px}
+.row:first-child{border-top:0}
+.day{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.day small{display:block;font-size:13px;letter-spacing:0;text-transform:none;color:var(--cream);opacity:.8;font-variant-numeric:tabular-nums}
+.sechead h2 small{display:block;font:500 14px/1.3 var(--body);color:var(--gold);margin-top:2px}
+.meal{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.meal.ph{font-weight:400;color:rgba(185,201,189,.55)}
+.row.next .day{color:var(--gold)}
+.row.next .meal.ph{color:var(--gold)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 9px 3px 7px;border-radius:999px;background:rgba(0,0,0,.28);border:1px solid var(--line);white-space:nowrap}
+.chip::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
+</style>
+<div class="sechead">
+  <h2 id="planTitle">This week</h2>
+  <div class="tools">
+    <button class="ghost" id="backBtn" type="button" hidden>Back to this week</button>
+    <button class="ghost" id="undoBtn" type="button" hidden>Undo last</button>
+    <button class="ghost" id="copyBtn" type="button" hidden>Copy plan</button>
+    <button class="ghost" id="nextWeekBtn" type="button">Start next week</button>
+  </div>
+</div>
+<ol id="plan"></ol>
+</section>
+
+<section id="shopSec" aria-label="Shopping list">
+<style>
+#shopSec{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+#shopSec .hint{margin:0 0 10px;font-size:14px;color:var(--muted)}
+#shop{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column}
+#shop li{display:flex;align-items:center;gap:10px;min-height:46px;border-top:1px solid rgba(216,180,92,.16)}
+#shop li:first-child{border-top:0}
+#shop label{flex:1;min-width:0;display:flex;align-items:center;gap:12px;cursor:pointer;padding:6px 0}
+#shop input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--gold)}
+#shop .t{display:block;font-weight:600;overflow-wrap:anywhere}
+#shop .for{display:block;font-size:12px;color:var(--muted)}
+#shop li.done .t{text-decoration:line-through;color:var(--muted);font-weight:400}
+#shop li.done .for{display:none}
+#shop .x{background:none;border:0;color:var(--muted);width:32px;height:32px;border-radius:50%;font-size:18px}
+#shop .x:hover{color:var(--cream);background:rgba(255,255,255,.1)}
+.extraform{display:grid;grid-template-columns:1fr auto;gap:8px}
+.extraform input{font:inherit;color:var(--cream);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.extraform button{border:0;border-radius:10px;padding:10px 16px;font-weight:600;color:#2a1d05;background:linear-gradient(#f3d98f,#d0a845)}
+</style>
+<div class="sechead">
+  <h2>Shopping list</h2>
+  <div class="tools">
+    <button class="ghost" id="clearTicksBtn" type="button" hidden>Untick all</button>
+    <button class="ghost" id="resetShopBtn" type="button" hidden>Reset list</button>
+    <button class="ghost" id="copyShopBtn" type="button" hidden>Copy list</button>
+  </div>
+</div>
+<p class="hint" id="shopHint"></p>
+<ul id="shop"></ul>
+<form class="extraform" id="extraForm" autocomplete="off">
+  <input id="extraName" type="text" maxlength="40" placeholder="Add something else, e.g. milk" aria-label="Extra item">
+  <button type="submit">Add</button>
+</form>
+</section>
+
+<section id="restSec" aria-label="Resting meals">
+<style>
+#restSec{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+#restSec h2{font-size:21px;margin-bottom:4px}
+#restSec p{margin:0 0 10px;font-size:14px;color:var(--muted)}
+#rest{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#rest li{display:flex;justify-content:space-between;gap:10px;font-size:15px;align-items:center}
+#rest .back{color:var(--muted);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+</style>
+<h2>Resting</h2>
+<p>Picked meals sit out next week and rejoin the wheel the week after.</p>
+<ul id="rest"></ul>
+</section>
+
+<section id="manageSec">
+<style>
+#manageSec{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:0}
+#manageSec summary{cursor:pointer;padding:16px;font-family:var(--display);font-weight:700;font-size:21px;list-style:none}
+#manageSec summary::-webkit-details-marker{display:none}
+#manageSec summary::after{content:"+";float:right;color:var(--gold)}
+#manageSec[open] summary::after{content:"\2013"}
+.manage-body{padding:0 16px 16px;display:flex;flex-direction:column;gap:14px}
+.addform{display:grid;grid-template-columns:1fr auto;gap:8px}
+.addform input,.addform select{font:inherit;color:var(--cream);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.addform select option{color:#111}
+.addform button{grid-column:1/-1;border:0;border-radius:10px;padding:11px;font-weight:600;color:#2a1d05;background:linear-gradient(#f3d98f,#d0a845)}
+.group h3{margin:0 0 6px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.group h3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+.group ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.group li{display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 11px;font-size:14px}
+.group li button{background:none;border:0;color:var(--muted);width:26px;height:26px;border-radius:50%;font-size:16px;line-height:1}
+.group li button:hover{color:var(--cream);background:rgba(255,255,255,.1)}
+.mhint{margin:0;font-size:14px;color:var(--muted)}
+.group li .nm{width:auto;height:auto;border-radius:0;font-size:14px;color:var(--cream);padding:0 4px 0 0;text-decoration:underline dotted rgba(216,180,92,.6);text-underline-offset:3px}
+.group li .nm:hover{background:none;color:var(--gold)}
+.editor{border:1px solid var(--gold);border-radius:12px;padding:12px;background:rgba(0,0,0,.28);display:flex;flex-direction:column;gap:10px}
+.editor[hidden]{display:none}
+.edhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.edhead strong{font-family:var(--display);font-size:18px}
+.ings{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.ings li{display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 11px;font-size:14px}
+.ings li button{background:none;border:0;color:var(--muted);width:26px;height:26px;border-radius:50%;font-size:16px;line-height:1}
+.ings li button:hover{color:var(--cream);background:rgba(255,255,255,.1)}
+.ingform{display:grid;grid-template-columns:1fr auto;gap:8px}
+.ingform input{font:inherit;color:var(--cream);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-width:0}
+.ingform button{border:0;border-radius:10px;padding:9px 16px;font-weight:600;color:#2a1d05;background:linear-gradient(#f3d98f,#d0a845)}
+.danger{align-self:flex-start;color:#f0b3a8;border-color:rgba(240,179,168,.4)}
+</style>
+<details id="manage">
+  <summary>Edit meals</summary>
+  <div class="manage-body">
+    <form class="addform" id="addForm" autocomplete="off">
+      <input id="newName" type="text" maxlength="28" placeholder="New meal, e.g. Toad in the hole" aria-label="Meal name" required>
+      <select id="newCat" aria-label="Main ingredient"></select>
+      <button type="submit">Add to wheel</button>
+    </form>
+    <p class="mhint">Tap a meal's name to edit its ingredients. Those feed the shopping list.</p>
+    <div class="editor" id="editor" hidden></div>
+    <div id="groups"></div>
+    <button class="ghost danger" id="resetBtn" type="button">Reset everything</button>
+  </div>
+</details>
+</section>
+
+<p id="sync" class="sync" aria-live="polite"></p>
+
+</main>
+
+<script>
+const KEY = 'meal-wheel-v1';
+const CATS = {
+  chicken:{n:'Chicken', c:'#a8691a'},
+  beef:   {n:'Beef',    c:'#8a2f26'},
+  pork:   {n:'Pork',    c:'#a84a62'},
+  fish:   {n:'Fish',    c:'#226391'},
+  lamb:   {n:'Lamb',    c:'#66468f'},
+  veg:    {n:'Veggie',  c:'#397030'}
+};
+const MAX_WEEKS = 4; // the plan runs for up to four weeks, then starts again from week 1
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const DEFAULTS = [
+  ['Chicken curry','chicken'],['Roast chicken','chicken'],['Chicken fajitas','chicken'],['Chicken & leek pie','chicken'],['Lemon chicken traybake','chicken'],
+  ['Spaghetti bolognese','beef'],['Cottage pie','beef'],['Beef stir fry','beef'],['Burgers & wedges','beef'],['Beef chilli','beef'],
+  ['Sausage & mash','pork'],['Pork chops & apple','pork'],['Bacon carbonara','pork'],['Sweet & sour pork','pork'],['Pulled pork wraps','pork'],
+  ['Fish pie','fish'],['Salmon & Jersey Royals','fish'],['Fish & chips','fish'],['Prawn linguine','fish'],['Tuna pasta bake','fish'],
+  ['Shepherd\u2019s pie','lamb'],['Lamb shanks','lamb'],['Lamb koftas','lamb'],['Roast lamb','lamb'],
+  ['Veggie lasagne','veg'],['Mushroom risotto','veg'],['Margherita pizza','veg'],['Chickpea curry','veg'],['Cheese & leek bake','veg']
+];
+
+const ING = {
+  'Chicken curry':['Chicken breast','Onion','Garlic','Curry paste','Coconut milk','Rice'],
+  'Roast chicken':['Whole chicken','Potatoes','Carrots','Onion','Chicken stock'],
+  'Chicken fajitas':['Chicken breast','Peppers','Onion','Tortilla wraps','Fajita seasoning','Soured cream','Cheese'],
+  'Chicken & leek pie':['Chicken breast','Leeks','Puff pastry','Cream','Chicken stock','Potatoes'],
+  'Lemon chicken traybake':['Chicken thighs','Lemons','Potatoes','Garlic','Courgette','Olive oil'],
+  'Spaghetti bolognese':['Beef mince','Spaghetti','Onion','Tinned tomatoes','Garlic','Carrots'],
+  'Cottage pie':['Beef mince','Potatoes','Onion','Carrots','Beef stock','Frozen peas'],
+  'Beef stir fry':['Beef strips','Noodles','Peppers','Broccoli','Soy sauce','Garlic'],
+  'Burgers & wedges':['Beef burgers','Burger buns','Potatoes','Cheese','Lettuce','Tomatoes'],
+  'Beef chilli':['Beef mince','Kidney beans','Tinned tomatoes','Onion','Chilli powder','Rice'],
+  'Sausage & mash':['Sausages','Potatoes','Onion','Gravy','Frozen peas','Butter'],
+  'Pork chops & apple':['Pork chops','Apples','Potatoes','Green beans','Butter'],
+  'Bacon carbonara':['Bacon','Spaghetti','Eggs','Parmesan','Garlic'],
+  'Sweet & sour pork':['Pork loin','Peppers','Pineapple','Rice','Sweet & sour sauce','Onion'],
+  'Pulled pork wraps':['Pulled pork','Tortilla wraps','Coleslaw','Cheese','BBQ sauce'],
+  'Fish pie':['Mixed fish','Potatoes','Milk','Butter','Flour','Frozen peas','Cheese'],
+  'Salmon & Jersey Royals':['Salmon fillets','Jersey Royals','Green beans','Lemons','Butter'],
+  'Fish & chips':['Cod fillets','Potatoes','Frozen peas','Tartare sauce','Lemons'],
+  'Prawn linguine':['Prawns','Linguine','Garlic','Chilli','Cherry tomatoes','Lemons','Parsley'],
+  'Tuna pasta bake':['Tuna','Pasta','Sweetcorn','Cheese','Tinned tomatoes','Onion'],
+  'Shepherd\u2019s pie':['Lamb mince','Potatoes','Onion','Carrots','Frozen peas','Stock'],
+  'Lamb shanks':['Lamb shanks','Onion','Carrots','Red wine','Tinned tomatoes','Rosemary','Potatoes'],
+  'Lamb koftas':['Lamb mince','Flatbreads','Yoghurt','Cucumber','Tomatoes','Cumin'],
+  'Roast lamb':['Leg of lamb','Potatoes','Carrots','Rosemary','Garlic','Mint sauce'],
+  'Veggie lasagne':['Lasagne sheets','Courgette','Peppers','Mushrooms','Tinned tomatoes','White sauce','Cheese'],
+  'Mushroom risotto':['Mushrooms','Arborio rice','Onion','Vegetable stock','Parmesan','Butter'],
+  'Margherita pizza':['Pizza dough','Passata','Mozzarella','Basil'],
+  'Chickpea curry':['Chickpeas','Tinned tomatoes','Coconut milk','Onion','Garlic','Curry paste','Rice'],
+  'Cheese & leek bake':['Leeks','Cheddar','Milk','Butter','Flour','Potatoes','Crusty bread']
+};
+
+const $ = id => document.getElementById(id);
+function h(tag, attrs, ...kids){
+  const e = document.createElement(tag);
+  for (const k in (attrs||{})) { if (k==='class') e.className = attrs[k]; else if (k==='style') e.style.cssText = attrs[k]; else e.setAttribute(k, attrs[k]); }
+  kids.forEach(x => { if (x!=null && x!=='') e.append(x.nodeType ? x : document.createTextNode(x)); });
+  return e;
+}
+function chip(cat){ return h('span',{class:'chip',style:'--c:'+CATS[cat].c}, CATS[cat].n); }
+
+let hadLocal = false, viewWeek = null; // viewWeek: a past week shown in the plan, or null for this week
+let S = load();
+let spinning = false, rot = 0, redrawTimer = null, confirmTimer = null, confirmReset = null, editingId = null, refocusIng = false;
+
+function fresh(){
+  return { next: DEFAULTS.length + 1, week: 1, picks: [], ticked: {}, extras: [], savedAt: 0, starts: {},
+    meals: DEFAULTS.map((m,i) => ({id:i+1, name:m[0], cat:m[1], ing:(ING[m[0]]||[]).slice()})) };
+}
+/* Past weeks are kept for the week menu; only this week's picks need their ingredient lists.
+   Two years of weeks stays far below the saved document's size limit. */
+function compact(r){
+  const KEEP_WEEKS = 104;
+  r.picks = r.picks.filter(p => p.week > r.week - KEEP_WEEKS)
+    .map(p => { if (p.week < r.week && p.ing) { const { ing, ...rest } = p; return rest; } return p; });
+  for (const k in r.starts) { const n = Number(k); if (!(n >= 1 && n <= r.week && n > r.week - KEEP_WEEKS)) delete r.starts[k]; }
+}
+
+/* ---------- week dates ----------
+   S.starts maps a week number to the date of its Monday ("2026-12-21"). A week that has none
+   (older saved plans) is dated from its nearest dated week, or else counted back from this week. */
+function isoDay(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function fromIso(s){ const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d, 12); }
+function addDays(d, n){ const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function mondayOf(d){ const x = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12); return addDays(x, -((x.getDay()+6) % 7)); }
+function weekStart(w){
+  if (S.starts[w]) return fromIso(S.starts[w]);
+  const known = Object.keys(S.starts).map(Number);
+  if (known.length) { const k = known.reduce((a,b) => Math.abs(b-w) < Math.abs(a-w) ? b : a); return addDays(fromIso(S.starts[k]), 7*(w-k)); }
+  return addDays(mondayOf(new Date()), 7*(w - S.week));
+}
+// The Monday for a week that follows `w`: the week after it, or this calendar week if that has already passed
+function startAfter(w){ const a = addDays(weekStart(w), 7), now = mondayOf(new Date()); return isoDay(a < now ? now : a); }
+const fmtDay = d => d.toLocaleDateString('en-GB', {day:'numeric', month:'short'});
+function dayDate(w, i){ return fmtDay(addDays(weekStart(w), i)); }
+function weekRange(w){
+  const a = weekStart(w), b = addDays(a, 6);
+  return a.getMonth() === b.getMonth() ? a.getDate() + '\u2013' + fmtDay(b) : fmtDay(a) + ' \u2013 ' + fmtDay(b);
+}
+/* Accepts saved state from this browser or from the synced copy; returns null if it isn't usable. */
+function normalize(r){
+  if (!r || !Array.isArray(r.meals) || !Array.isArray(r.picks)) return null;
+  r.meals.forEach(m => { if (!Array.isArray(m.ing)) m.ing = (ING[m.name]||[]).slice(); });
+  if (Array.isArray(r.ticked)) { const o = {}; r.ticked.forEach(k => o[k] = true); r.ticked = o; }
+  else if (!r.ticked || typeof r.ticked !== 'object') r.ticked = {};
+  if (!Array.isArray(r.extras)) r.extras = [];
+  r.week = Number(r.week) || 1;
+  r.next = Number(r.next) || (Math.max(0, ...r.meals.map(m => Number(m.id) || 0)) + 1);
+  const st = r.starts && typeof r.starts === 'object' ? r.starts : {};
+  r.starts = {};
+  for (const k in st) if (typeof st[k] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(st[k])) r.starts[k] = st[k];
+  compact(r);
+  r.savedAt = Number(r.savedAt) || 0;
+  delete r.v;
+  return r;
+}
+function load(){
+  try {
+    const r = normalize(JSON.parse(localStorage.getItem(KEY)));
+    if (r) { hadLocal = true; return r; }
+  } catch(e){}
+  return fresh();
+}
+function save(){
+  if (!S.starts[S.week]) S.starts[S.week] = isoDay(weekStart(S.week)); // fix this week's dates once something is saved
+  S.savedAt = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  pending = true; push();
+}
+
+/* ---------- sync across devices (Claude artifact database) ---------- */
+const DOC = 'wheel/state';
+let ref = null, synced = false, pending = false, writing = false, syncTimer = null;
+const SYNC_TEXT = {
+  wait: 'Connecting to your saved plan\u2026',
+  ok: 'Synced with your other devices.',
+  slow: 'Can\u2019t reach your saved plan yet. Changes are kept on this device for now.',
+  local: 'Saved on this device only.',
+  err: 'Couldn\u2019t save to your other devices. Changes are kept on this device.'
+};
+function setSync(k){ const e = $('sync'); if (e) e.textContent = SYNC_TEXT[k]; }
+function body(){
+  return { v:1, savedAt:S.savedAt || 0, week:S.week, next:S.next, meals:S.meals, picks:S.picks, extras:S.extras, ticked:Object.keys(S.ticked), starts:S.starts };
+}
+async function push(){
+  if (!ref || !synced || writing || !pending) return;
+  writing = true; pending = false;
+  try { await ref.set(body()); setSync('ok'); }
+  catch(e){
+    pending = true;
+    if (e && e.code === 'unavailable') { writing = false; setTimeout(push, 1500 + Math.random()*1500); return; }
+    ref = null; setSync('err');
+  }
+  writing = false;
+  if (pending) push();
+}
+function apply(d){
+  const r = normalize(JSON.parse(JSON.stringify(d)));
+  if (!r) return;
+  S = r; pending = false;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  $('result').classList.remove('show');
+  renderAll();
+}
+function onSnap(snap){
+  if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+  clearTimeout(syncTimer);
+  const first = !synced; synced = true;
+  const d = snap.exists ? snap.data() : null;
+  if (!d) { if (hadLocal) pending = true; setSync('ok'); push(); return; }
+  const at = Number(d.savedAt) || 0;
+  if (at === (S.savedAt || 0)) { setSync('ok'); return; }
+  if (first && pending && (S.savedAt || 0) > at) { setSync('ok'); push(); return; } // edits made here while connecting are newer
+  if (spinning || writing) return; // our own save is about to land; it wins
+  apply(d); setSync('ok');
+}
+async function startSync(){
+  if (!window.claude || typeof claude.use !== 'function') { setSync('local'); return; }
+  setSync('wait');
+  let db = null;
+  try { db = await claude.use('db'); } catch(e){}
+  if (!db) { setSync('local'); return; }
+  ref = db.doc(DOC);
+  syncTimer = setTimeout(() => { if (!synced) setSync('slow'); }, 10000);
+  ref.onSnapshot(onSnap, () => { clearTimeout(syncTimer); ref = null; setSync(synced ? 'err' : 'local'); });
+}
+
+const curPicks = () => S.picks.filter(p => p.week === S.week);
+function lastWeekPicked(id){ let w = null; S.picks.forEach(p => { if (p.id===id && (w===null || p.week>w)) w = p.week; }); return w; }
+function isResting(m){ const w = lastWeekPicked(m.id); return w !== null && w >= S.week - 1; }
+function prevCat(){ const p = S.picks[S.picks.length-1]; return p ? p.cat : null; }
+
+function eligible(){
+  const pc = prevCat();
+  return S.meals.filter(m => !isResting(m) && m.cat !== pc);
+}
+function interleave(list){
+  const g = {}; list.forEach(m => (g[m.cat] = g[m.cat] || []).push(m));
+  const keys = Object.keys(g), out = [];
+  let more = true;
+  for (let i = 0; more; i++) {
+    more = false;
+    keys.forEach(k => { if (g[k][i]) { out.push(g[k][i]); more = true; } });
+  }
+  return out;
+}
+
+/* ---------- wheel drawing ---------- */
+const cv = $('wheel');
+let slices = [];
+function draw(){
+  const w = cv.clientWidth || 360, d = window.devicePixelRatio || 1;
+  cv.width = cv.height = Math.round(w*d);
+  const x = cv.getContext('2d'); x.setTransform(d,0,0,d,0,0); x.clearRect(0,0,w,w);
+  const R = w/2, n = slices.length;
+  if (!n) {
+    x.fillStyle = '#2a2a2a'; x.beginPath(); x.arc(R,R,R-1,0,7); x.fill();
+    x.fillStyle = '#f4ecd6'; x.font = '600 16px "DM Sans",sans-serif'; x.textAlign = 'center'; x.fillText('No meals available', R, R);
+    return;
+  }
+  const s = 2*Math.PI/n;
+  slices.forEach((m,i) => {
+    const a0 = -Math.PI/2 + i*s;
+    x.beginPath(); x.moveTo(R,R); x.arc(R,R,R-1,a0,a0+s); x.closePath();
+    x.fillStyle = CATS[m.cat].c; x.fill();
+    x.strokeStyle = 'rgba(244,236,214,.55)'; x.lineWidth = 1.5; x.stroke();
+    x.save(); x.translate(R,R); x.rotate(a0 + s/2);
+    x.fillStyle = '#fff'; x.textAlign = 'right'; x.textBaseline = 'middle';
+    const avail = R*0.74;
+    let fs = Math.min(14, R*0.76*s*0.55), t = m.name;
+    x.font = '600 '+fs+'px "DM Sans",sans-serif';
+    while (x.measureText(t).width > avail && fs > 8) { fs -= 0.5; x.font = '600 '+fs+'px "DM Sans",sans-serif'; }
+    while (x.measureText(t).width > avail && t.length > 3) { t = t.slice(0,-2); }
+    if (t !== m.name) t = t.trimEnd() + '\u2026';
+    x.fillText(t, R-12, 0);
+    x.restore();
+  });
+}
+function setWheel(){
+  slices = interleave(eligible());
+  rot = 0; cv.style.transition = 'none'; cv.style.transform = 'none';
+  draw();
+}
+
+/* ---------- spinning ---------- */
+function spin(){
+  if (spinning) return;
+  const cur = curPicks();
+  if (cur.length >= 7) return;
+  // The wheel waits a moment after a spin before dropping the picked meal; if that hasn't happened yet, do it now
+  if (redrawTimer) { clearTimeout(redrawTimer); redrawTimer = null; setWheel(); }
+  if (!slices.length) { renderNote(); return; }
+  const n = slices.length, s = 360/n;
+  const idx = Math.floor(Math.random()*n);
+  const jitter = (Math.random()-.5)*s*0.7;
+  const c = (idx+.5)*s + jitter;
+  const mod = (a,b) => ((a % b) + b) % b;
+  const d = mod(-c - rot, 360);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const turns = reduce ? 1 : 5 + Math.floor(Math.random()*3);
+  const dur = reduce ? 700 : 5400;
+  rot = rot + 360*turns + d;
+  spinning = true; $('spinBtn').disabled = true; $('result').classList.remove('show');
+  cv.style.transition = 'transform '+dur+'ms cubic-bezier(.12,.62,.08,1)';
+  cv.style.transform = 'rotate('+rot+'deg)';
+  const meal = slices[idx], day = cur.length;
+  setTimeout(() => finish(meal, day), dur + 150);
+}
+function finish(meal, day){
+  S.picks.push({id:meal.id, name:meal.name, cat:meal.cat, week:S.week, ing:(meal.ing||[]).slice()});
+  save(); spinning = false; viewWeek = null;
+  const r = $('result'); r.replaceChildren(h('small',{}, DAYS[day] + ' ' + dayDate(S.week, day)), h('strong',{}, meal.name), chip(meal.cat)); r.classList.add('show');
+  renderAll(false);
+  redrawTimer = setTimeout(() => { redrawTimer = null; setWheel(); renderNote(); }, 1800);
+}
+
+/* ---------- rendering ---------- */
+const shownWeek = () => viewWeek === null ? S.week : viewWeek;
+function nextWeekLabel(){ return S.week >= MAX_WEEKS ? 'Start again from week 1' : 'Start next week'; }
+function renderWeeks(){
+  const ws = new Set(S.picks.filter(p => p.week >= 1).map(p => p.week)); ws.add(S.week);
+  if (viewWeek !== null && (viewWeek === S.week || !ws.has(viewWeek))) viewWeek = null;
+  const sel = $('weekSel');
+  sel.replaceChildren(...[...ws].sort((a,b) => b-a).map(w => h('option',{value:String(w)}, 'Week ' + w + ' \u00b7 ' + weekRange(w))));
+  sel.value = String(shownWeek());
+}
+function renderPlan(){
+  const w = shownWeek(), past = w !== S.week, cur = S.picks.filter(p => p.week === w);
+  $('planTitle').replaceChildren(past ? 'Week ' + w : 'This week', h('small',{}, weekRange(w)));
+  $('plan').replaceChildren(...DAYS.map((d,i) => {
+    const p = cur[i], next = !past && !p && i === cur.length;
+    return h('li',{class:'row'+(next?' next':'')},
+      h('span',{class:'day'}, d, h('small',{}, dayDate(w, i))),
+      h('span',{class:'meal'+(p?'':' ph')}, p ? p.name : (next ? 'Spin for this day' : '\u2014')),
+      p && CATS[p.cat] ? chip(p.cat) : '');
+  }));
+  $('backBtn').hidden = !past;
+  $('undoBtn').hidden = past || !cur.length;
+  $('copyBtn').hidden = !cur.length;
+  const nb = $('nextWeekBtn');
+  nb.hidden = past;
+  if (nb.dataset.armed !== '1') nb.textContent = nextWeekLabel();
+}
+function renderRest(){
+  const rest = S.meals.filter(isResting).map(m => ({m, back: lastWeekPicked(m.id)+2})).sort((a,b) => a.back-b.back || a.m.name.localeCompare(b.m.name));
+  const ul = $('rest');
+  if (!rest.length) { ul.replaceChildren(h('li',{}, h('span',{style:'color:var(--muted)'}, 'Nothing resting yet.'))); return; }
+  ul.replaceChildren(...rest.map(r => h('li',{}, h('span',{}, r.m.name), h('span',{class:'back'}, (r.back === S.week+1 ? 'back next week' : 'back week '+r.back) + ', ' + fmtDay(weekStart(r.back))))));
+}
+function renderNote(){
+  const cur = curPicks(), pc = prevCat();
+  const full = cur.length >= 7;
+  const btn = $('spinBtn');
+  if (spinning) { $('note').textContent = ''; return; }
+  if (full) {
+    btn.textContent = 'Week complete'; btn.disabled = true;
+    $('note').textContent = S.week >= MAX_WEEKS
+      ? 'All four weeks are planned. Start again from week 1 when you are ready.'
+      : 'All seven days are planned. Start next week when you are ready.';
+  } else {
+    btn.textContent = 'Spin for ' + DAYS[cur.length]; btn.disabled = !slices.length;
+    $('note').textContent = pc ? 'No ' + CATS[pc].n.toLowerCase() + ' on the wheel today, as ' + (cur.length ? 'yesterday was' : 'last week ended on') + ' ' + CATS[pc].n.toLowerCase() + '. ' + slices.length + ' meals in play.' : slices.length + ' meals in play.';
+  }
+}
+function renderGroups(){
+  const box = $('groups');
+  box.replaceChildren(...Object.keys(CATS).map(k => {
+    const ms = S.meals.filter(m => m.cat === k);
+    return h('div',{class:'group',style:'--c:'+CATS[k].c},
+      h('h3',{}, CATS[k].n + ' (' + ms.length + ')'),
+      h('ul',{}, ...ms.map(m => h('li',{},
+        h('button',{type:'button',class:'nm','data-edit':m.id,'aria-label':'Edit ingredients for '+m.name}, m.name + ' \u00b7 ' + m.ing.length),
+        h('button',{type:'button','data-del':m.id,'aria-label':'Remove '+m.name}, '\u00d7')))));
+  }));
+}
+function renderEditor(){
+  const box = $('editor'), m = S.meals.find(x => x.id === editingId);
+  if (!m) { editingId = null; box.replaceChildren(); box.hidden = true; return; }
+  box.hidden = false;
+  const input = h('input',{id:'ingName',type:'text',maxlength:'40',placeholder:'Add an ingredient','aria-label':'Ingredient'});
+  box.replaceChildren(
+    h('div',{class:'edhead'}, h('strong',{}, m.name), h('button',{class:'ghost',type:'button','data-close':'1'}, 'Done')),
+    m.ing.length ? h('ul',{class:'ings'}, ...m.ing.map((t,i) => h('li',{}, t, h('button',{type:'button','data-rmi':i,'aria-label':'Remove '+t}, '\u00d7')))) : h('p',{class:'mhint'}, 'No ingredients yet.'),
+    h('form',{class:'ingform',autocomplete:'off'}, input, h('button',{type:'submit'}, 'Add')),
+    ING[m.name] ? h('button',{class:'ghost',type:'button','data-restore':'1',style:'align-self:flex-start'}, 'Restore original ingredients') : '');
+  if (refocusIng) { refocusIng = false; input.focus(); }
+}
+function shopItems(){
+  const map = new Map();
+  const add = (text, meal, extra) => {
+    const t = String(text).trim(), k = (extra ? 'x:' : '') + t.toLowerCase();
+    if (!t) return;
+    if (!map.has(k)) map.set(k, {key:k, text:t, meals:[], extra:!!extra});
+    const e = map.get(k); if (meal && !e.meals.includes(meal)) e.meals.push(meal);
+  };
+  curPicks().forEach(p => { const m = S.meals.find(x => x.id === p.id); (m ? m.ing : (p.ing||[])).forEach(t => add(t, p.name, false)); });
+  S.extras.forEach(t => add(t, null, true));
+  return [...map.values()].sort((a,b) => (!!S.ticked[a.key] - !!S.ticked[b.key]) || a.text.localeCompare(b.text));
+}
+function renderShop(){
+  const items = shopItems(), ul = $('shop');
+  const left = items.filter(i => !S.ticked[i.key]).length;
+  $('shopHint').textContent = items.length ? left + ' of ' + items.length + ' to get. Matching items from different meals are combined.' : 'Spin for a few days and their ingredients appear here.';
+  $('copyShopBtn').hidden = !left;
+  $('clearTicksBtn').hidden = !items.some(i => S.ticked[i.key]);
+  $('resetShopBtn').hidden = !(items.some(i => S.ticked[i.key]) || S.extras.length);
+  ul.replaceChildren(...items.map(i => {
+    const cb = h('input',{type:'checkbox','data-k':i.key,'aria-label':i.text}); cb.checked = !!S.ticked[i.key];
+    const li = h('li',{class:S.ticked[i.key] ? 'done' : ''},
+      h('label',{}, cb, h('span',{}, h('span',{class:'t'}, i.text), i.meals.length ? h('span',{class:'for'}, i.meals.join(', ')) : '')));
+    if (i.extra) li.append(h('button',{type:'button',class:'x','data-rmx':i.text,'aria-label':'Remove '+i.text}, '\u00d7'));
+    return li;
+  }));
+}
+function renderAll(rebuildWheel){
+  renderWeeks(); renderPlan(); renderShop(); renderRest(); renderGroups(); renderEditor();
+  if (rebuildWheel !== false) setWheel();
+  renderNote();
+}
+
+/* ---------- actions ---------- */
+$('spinBtn').addEventListener('click', spin);
+
+function showWeek(w){
+  viewWeek = w === S.week ? null : w;
+  renderWeeks(); renderPlan();
+  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('planSec').scrollIntoView({behavior: smooth ? 'smooth' : 'auto', block: 'start'});
+}
+$('weekSel').addEventListener('change', e => showWeek(Number(e.target.value)));
+$('backBtn').addEventListener('click', () => showWeek(S.week));
+
+$('undoBtn').addEventListener('click', () => {
+  if (spinning) return;
+  for (let i = S.picks.length-1; i >= 0; i--) if (S.picks[i].week === S.week) { S.picks.splice(i,1); break; }
+  save(); $('result').classList.remove('show'); renderAll();
+});
+
+$('nextWeekBtn').addEventListener('click', e => {
+  if (spinning) return;
+  const b = e.currentTarget, cur = curPicks(), restart = S.week >= MAX_WEEKS;
+  if ((restart || cur.length < 7) && b.dataset.armed !== '1') {
+    b.dataset.armed = '1';
+    b.textContent = restart ? 'Tap again to clear all ' + Math.min(S.week, MAX_WEEKS) + ' weeks' : 'Tap again to skip the rest';
+    clearTimeout(confirmTimer);
+    confirmTimer = setTimeout(() => { b.dataset.armed = ''; b.textContent = nextWeekLabel(); }, 4000);
+    return;
+  }
+  clearTimeout(confirmTimer); b.dataset.armed = '';
+  if (!S.starts[S.week]) S.starts[S.week] = isoDay(weekStart(S.week));
+  const ns = startAfter(S.week);
+  if (restart) {
+    // This week's picks become "week 0": hidden from the week menu, but they still rest next week
+    // and still stop the same meat landing on Monday.
+    S.picks = cur.map(p => ({id:p.id, name:p.name, cat:p.cat, week:0}));
+    S.week = 1; S.starts = {};
+  } else {
+    S.week += 1;
+  }
+  S.starts[S.week] = ns;
+  S.ticked = {}; S.extras = []; compact(S); viewWeek = null; save(); $('result').classList.remove('show'); renderAll();
+});
+
+$('copyBtn').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  const w = shownWeek();
+  const text = 'Week ' + w + ' (' + weekRange(w) + ')\n' + S.picks.filter(p => p.week === w).map((p,i) => DAYS[i] + ' ' + dayDate(w, i) + ': ' + p.name).join('\n');
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+  catch(err){ b.textContent = 'Copy not allowed here'; }
+  setTimeout(() => b.textContent = 'Copy plan', 1800);
+});
+
+$('addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('newName').value.trim();
+  if (!name) return;
+  const id = S.next++;
+  S.meals.push({id, name, cat:$('newCat').value, ing:[]});
+  editingId = id; refocusIng = true;
+  save(); $('newName').value = ''; renderAll();
+});
+$('groups').addEventListener('click', e => {
+  const ed = e.target.closest('[data-edit]');
+  if (ed) { editingId = Number(ed.dataset.edit); refocusIng = true; renderEditor(); $('editor').scrollIntoView({block:'nearest'}); return; }
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const id = Number(b.dataset.del);
+  S.meals = S.meals.filter(m => m.id !== id);
+  save(); renderAll();
+});
+$('editor').addEventListener('click', e => {
+  const m = S.meals.find(x => x.id === editingId); if (!m) return;
+  if (e.target.closest('[data-close]')) { editingId = null; renderEditor(); return; }
+  if (e.target.closest('[data-restore]') && ING[m.name]) { m.ing = ING[m.name].slice(); save(); renderEditor(); renderGroups(); renderShop(); return; }
+  const r = e.target.closest('[data-rmi]');
+  if (r) { m.ing.splice(Number(r.dataset.rmi), 1); save(); renderEditor(); renderGroups(); renderShop(); }
+});
+$('editor').addEventListener('submit', e => {
+  e.preventDefault();
+  const m = S.meals.find(x => x.id === editingId); if (!m) return;
+  const v = $('ingName').value.trim(); if (!v) return;
+  m.ing.push(v); refocusIng = true; save(); renderEditor(); renderGroups(); renderShop();
+});
+
+$('shop').addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.k; if (!k) return;
+  if (e.target.checked) S.ticked[k] = true; else delete S.ticked[k];
+  save(); renderShop();
+});
+$('shop').addEventListener('click', e => {
+  const b = e.target.closest('[data-rmx]'); if (!b) return;
+  S.extras = S.extras.filter(t => t !== b.dataset.rmx); save(); renderShop();
+});
+$('extraForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('extraName').value.trim(); if (!v) return;
+  if (!S.extras.includes(v)) S.extras.push(v);
+  $('extraName').value = ''; save(); renderShop();
+});
+let shopConfirm = null;
+$('resetShopBtn').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!shopConfirm) {
+    b.textContent = 'Tap again to clear ticks and extras';
+    shopConfirm = setTimeout(() => { shopConfirm = null; b.textContent = 'Reset list'; }, 4000);
+    return;
+  }
+  clearTimeout(shopConfirm); shopConfirm = null; b.textContent = 'Reset list';
+  S.ticked = {}; S.extras = []; save(); renderShop();
+});
+$('clearTicksBtn').addEventListener('click', () => { S.ticked = {}; save(); renderShop(); });
+$('copyShopBtn').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  const text = 'Shopping list, week ' + S.week + ' (' + weekRange(S.week) + ')\n' + shopItems().filter(i => !S.ticked[i.key]).map(i => '- ' + i.text).join('\n');
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+  catch(err){ b.textContent = 'Copy not allowed here'; }
+  setTimeout(() => b.textContent = 'Copy list', 1800);
+});
+$('resetBtn').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!confirmReset) {
+    b.textContent = 'Tap again to erase the plan and meals';
+    confirmReset = setTimeout(() => { confirmReset = null; b.textContent = 'Reset everything'; }, 4000);
+    return;
+  }
+  clearTimeout(confirmReset); confirmReset = null; b.textContent = 'Reset everything';
+  S = fresh(); save(); $('result').classList.remove('show'); renderAll();
+});
+
+$('newCat').replaceChildren(...Object.keys(CATS).map(k => h('option',{value:k}, CATS[k].n)));
+
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!spinning) draw(); }, 150); });
+
+renderAll();
+startSync();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!spinning) draw(); });
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
