@@ -458,10 +458,19 @@ function draw(){
     x.restore();
   });
 }
+/* Rebuilds the wheel from the meals now in play. It keeps the angle it stopped at, then eases
+   round to the nearest line between two meals, so it doesn't jump back to the same start each time. */
 function setWheel(){
   slices = interleave(eligible());
-  rot = 0; cv.style.transition = 'none'; cv.style.transform = 'none';
+  const n = slices.length, a = ((rot % 360) + 360) % 360, s = n ? 360 / n : 360;
+  rot = Math.round(a / s) * s;
+  cv.style.transition = 'none'; cv.style.transform = 'rotate(' + a + 'deg)';
   draw();
+  if (rot !== a) {
+    void cv.offsetWidth; // let the browser take the starting angle before easing to the line
+    cv.style.transition = 'transform 400ms ease-out';
+    cv.style.transform = 'rotate(' + rot + 'deg)';
+  }
 }
 
 /* ---------- spinning ---------- */
