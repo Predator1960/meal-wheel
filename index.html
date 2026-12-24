@@ -94,6 +94,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 #plan{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .row{display:grid;grid-template-columns:92px 1fr auto;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(216,180,92,.16);min-height:48px}
 .row:first-child{border-top:0}
+.clears{margin-top:10px}
 .day{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .day small{display:block;font-size:13px;letter-spacing:0;text-transform:none;color:var(--cream);opacity:.8;font-variant-numeric:tabular-nums}
 .sechead h2 small{display:block;font:500 14px/1.3 var(--body);color:var(--gold);margin-top:2px}
@@ -114,6 +115,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   </div>
 </div>
 <ol id="plan"></ol>
+<div class="tools clears">
+  <button class="ghost danger" id="clearWeekBtn" type="button" hidden>Clear this week</button>
+  <button class="ghost danger" id="clearAllBtn" type="button" hidden>Clear all weeks</button>
+</div>
 </section>
 
 <section id="shopSec" aria-label="Shopping list">
@@ -528,6 +533,8 @@ function renderPlan(){
   $('backBtn').hidden = !past;
   $('undoBtn').hidden = past || !cur.length;
   $('copyBtn').hidden = !cur.length;
+  $('clearWeekBtn').hidden = past || !cur.length;
+  $('clearAllBtn').hidden = !S.picks.length && S.week === 1;
   const nb = $('nextWeekBtn');
   nb.hidden = past;
   if (nb.dataset.armed !== '1') nb.textContent = nextWeekLabel();
@@ -650,6 +657,26 @@ $('nextWeekBtn').addEventListener('click', e => {
   }
   S.starts[S.week] = ns;
   S.ticked = {}; S.extras = []; compact(S); viewWeek = null; save(); $('result').classList.remove('show'); renderAll();
+});
+
+/* Runs `act` on the second tap; the first tap only shows `ask` for four seconds. */
+function tapTwice(id, ask, act){
+  const b = $(id), label = b.textContent; let t = null;
+  b.addEventListener('click', () => {
+    if (spinning) return;
+    if (!t) { b.textContent = ask; t = setTimeout(() => { t = null; b.textContent = label; }, 4000); return; }
+    clearTimeout(t); t = null; b.textContent = label;
+    act(); save(); $('result').classList.remove('show'); renderAll();
+  });
+}
+// Empties this week's days. Earlier weeks, the dates and hand-added shopping items stay.
+tapTwice('clearWeekBtn', 'Tap again to clear this week', () => {
+  S.picks = S.picks.filter(p => p.week !== S.week);
+  for (const k in S.ticked) if (!k.startsWith('x:')) delete S.ticked[k];
+});
+// Back to an empty week 1 starting this calendar week, with nothing resting. Meals and ingredients stay.
+tapTwice('clearAllBtn', 'Tap again to clear all weeks', () => {
+  S.picks = []; S.week = 1; S.starts = {}; S.ticked = {}; S.extras = []; viewWeek = null;
 });
 
 $('copyBtn').addEventListener('click', async e => {
